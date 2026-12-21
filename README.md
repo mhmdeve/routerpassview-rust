@@ -28,6 +28,14 @@ keys, and no network access. Decryption uses a key **you** supply.
 ```bash
 cargo build --release
 
+# Desktop GUI (egui): open / drag-and-drop a backup, enter key if needed,
+# search, copy values, export CSV/JSON. Dark theme, settings remembered
+# (key/IV are never saved).
+./target/release/routerpassview-gui [backup-file]
+
+# CLI only (no GUI dependencies):
+cargo build --release --no-default-features
+
 # What kind of file is this?
 ./target/release/routerpassview info backup.bin
 
@@ -64,7 +72,7 @@ tests/
 - [ ] Vendor format profiles (header layouts, offsets) for common
       router families, documented from public format descriptions
 - [ ] Base64-wrapped config support
-- [ ] Optional desktop GUI (egui) with the classic table view
+- [x] Desktop GUI (egui) with table view, search, copy, CSV/JSON export
 - [ ] `Router File Information` view: algorithm / offset / compression
 
 ## Legal / ethical note

@@ -1,6 +1,6 @@
 [package]
 name = "routerpassview"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Clean-room Rust router config backup viewer: detect, decrypt (user-supplied key), decompress and extract credentials from your own router backup files"
 license = "Apache-2.0"
@@ -13,6 +13,18 @@ cbc = "0.1"
 ecb = "0.1"
 cipher = { version = "0.4", features = ["alloc"] }
 flate2 = "1"
+
+eframe = { version = "0.29", optional = true, features = ["persistence"] }
+rfd = { version = "0.15", optional = true }
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe", "dep:rfd"]
+
+[[bin]]
+name = "routerpassview-gui"
+path = "src/bin/routerpassview-gui.rs"
+required-features = ["gui"]
 
 [dev-dependencies]
 aes = "0.8"
