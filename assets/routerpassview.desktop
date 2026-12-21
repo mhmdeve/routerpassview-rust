@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RouterPassView
+Comment=Recover credentials from your own router config backup
+Exec=routerpassview-gui %f
+Icon=routerpassview
+Categories=Network;Utility;
+Terminal=false

@@ -20,6 +20,63 @@ const ALGOS: &[(&str, Option<Algo>)] = &[
     ("DES-ECB", Some(Algo::DesEcb)),
 ];
 
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const CREDIT: &str = "Developed by Muhammad Hamza Mushtaq (mhmdeve)";
+
+#[derive(PartialEq, Clone, Copy)]
+enum Category {
+    All,
+    Wifi,
+    Admin,
+    Internet,
+    Voip,
+    Other,
+}
+
+fn category_of(key: &str) -> Category {
+    let k = key.to_ascii_lowercase();
+    if [
+        "essid",
+        "ssid",
+        "wpa",
+        "wep",
+        "keypassphrase",
+        "preshared",
+        "wlan",
+        "wifi",
+    ]
+    .iter()
+    .any(|w| k.contains(w))
+    {
+        Category::Wifi
+    } else if ["pppoe", "pptp", "l2tp", "wan", "dsl", "vlan", "internet"]
+        .iter()
+        .any(|w| k.contains(w))
+    {
+        Category::Internet
+    } else if ["sip", "voip", "stun", "ivr", "proxy"]
+        .iter()
+        .any(|w| k.contains(w))
+    {
+        Category::Voip
+    } else if [
+        "user",
+        "pass",
+        "admin",
+        "login",
+        "auth",
+        "account",
+        "credential",
+    ]
+    .iter()
+    .any(|w| k.contains(w))
+    {
+        Category::Admin
+    } else {
+        Category::Other
+    }
+}
+
 #[derive(PartialEq, Clone, Copy)]
 enum Tab {
     Credentials,
@@ -45,6 +102,8 @@ struct App {
     status: String,
     error: Option<String>,
     tab: Tab,
+    category: Category,
+    show_about: bool,
 }
 
 impl Default for App {
@@ -68,6 +127,8 @@ impl Default for App {
             status: "Open a router config backup file to begin.".to_string(),
             error: None,
             tab: Tab::Credentials,
+            category: Category::All,
+            show_about: false,
         }
     }
 }
@@ -157,9 +218,10 @@ impl App {
             .entries
             .iter()
             .filter(|e| {
-                q.is_empty()
-                    || e.key.to_ascii_lowercase().contains(&q)
-                    || e.value.to_ascii_lowercase().contains(&q)
+                (self.category == Category::All || category_of(&e.key) == self.category)
+                    && (q.is_empty()
+                        || e.key.to_ascii_lowercase().contains(&q)
+                        || e.value.to_ascii_lowercase().contains(&q))
             })
             .collect();
         v.sort_by(|a, b| {
@@ -254,7 +316,7 @@ impl eframe::App for App {
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("RouterPassView");
-                ui.label("Rust edition");
+                ui.label(format!("v{}", VERSION));
                 ui.separator();
                 if ui.button("Open config backup...").clicked() {
                     if let Some(path) = rfd::FileDialog::new()
@@ -266,17 +328,53 @@ impl eframe::App for App {
                     }
                 }
                 if let Some(p) = &self.file_path {
-                    ui.label(p.display().to_string());
+                    ui.strong(
+                        p.file_name()
+                            .map(|n| n.to_string_lossy().to_string())
+                            .unwrap_or_default(),
+                    );
                 }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("About").clicked() {
+                        self.show_about = true;
+                    }
+                });
             });
         });
 
+        if self.show_about {
+            egui::Window::new("About RouterPassView")
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .show(ctx, |ui| {
+                    ui.heading(format!("RouterPassView v{}", VERSION));
+                    ui.label("Recover usernames, passwords, SSIDs and keys from your own router's configuration backup. Fully offline; decryption uses a key you supply.");
+                    ui.separator();
+                    ui.strong(CREDIT);
+                    ui.hyperlink_to(
+                        "github.com/mhmdeve/routerpassview-rust",
+                        "https://github.com/mhmdeve/routerpassview-rust",
+                    );
+                    ui.label("Licensed under the Apache License 2.0.");
+                    ui.label("Copyright 2026 Muhammad Hamza Mushtaq");
+                    if ui.button("Close").clicked() {
+                        self.show_about = false;
+                    }
+                });
+        }
+
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
-            if let Some(err) = &self.error {
-                ui.colored_label(egui::Color32::from_rgb(255, 110, 110), err);
-            } else {
-                ui.label(&self.status);
-            }
+            ui.horizontal(|ui| {
+                if let Some(err) = &self.error {
+                    ui.colored_label(egui::Color32::from_rgb(255, 110, 110), err);
+                } else {
+                    ui.label(&self.status);
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.small(format!("{} - Apache-2.0", CREDIT));
+                });
+            });
         });
 
         egui::SidePanel::left("controls")
@@ -343,11 +441,41 @@ impl eframe::App for App {
                 ui.label("Search:");
                 ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(180.0));
                 ui.checkbox(&mut self.hide_values, "Hide values");
+                if ui.button("Copy all").clicked() {
+                    let text = self
+                        .visible_entries()
+                        .iter()
+                        .map(|e| format!("{} = {}", e.key, e.value))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    ctx.copy_text(text);
+                    self.status = "All visible fields copied.".to_string();
+                }
                 if ui.button("Export CSV").clicked() {
                     self.export("csv");
                 }
                 if ui.button("Export JSON").clicked() {
                     self.export("json");
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                for (cat, label) in [
+                    (Category::All, "All"),
+                    (Category::Wifi, "Wi-Fi"),
+                    (Category::Admin, "Admin / Accounts"),
+                    (Category::Internet, "Internet / PPPoE"),
+                    (Category::Voip, "VoIP / SIP"),
+                    (Category::Other, "Other"),
+                ] {
+                    ui.selectable_value(&mut self.category, cat, label);
+                }
+                if !self.entries.is_empty() {
+                    ui.separator();
+                    ui.small(format!(
+                        "Showing {} of {} fields",
+                        self.visible_entries().len(),
+                        self.entries.len()
+                    ));
                 }
             });
             ui.separator();
@@ -364,10 +492,16 @@ impl eframe::App for App {
                 }
                 Tab::Credentials => {
                     if self.entries.is_empty() {
-                        ui.label(
-                            "Nothing to show yet. Load a config backup; extracted \
-                             usernames, passwords, SSIDs and keys will appear here.",
-                        );
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(60.0);
+                            ui.heading("Open your router config backup");
+                            ui.label(
+                                "Click \"Open config backup...\" or drag the file here.\n\
+                                 Usernames, passwords, SSIDs and keys will appear here, grouped and searchable.",
+                            );
+                            ui.add_space(10.0);
+                            ui.small("Only use backups of routers you own. Everything runs offline.");
+                        });
                         return;
                     }
                     let mut copy: Option<String> = None;
@@ -419,7 +553,15 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1100.0, 700.0])
             .with_min_inner_size([760.0, 480.0])
-            .with_title("RouterPassView (Rust)"),
+            .with_title(format!("RouterPassView v{}", VERSION))
+            .with_icon(egui::IconData {
+                rgba: routerpassview::profiles::base64_decode(include_bytes!(
+                    "../../assets/icon-64.rgba.b64"
+                ))
+                .unwrap_or_default(),
+                width: 64,
+                height: 64,
+            }),
         ..Default::default()
     };
     eframe::run_native(

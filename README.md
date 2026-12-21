@@ -1,5 +1,9 @@
 # RouterPassView (Rust)
 
+<p align="center"><img src="assets/icon-256.png" width="128" alt="RouterPassView icon"></p>
+
+**Developed by Muhammad Hamza Mushtaq ([mhmdeve](https://github.com/mhmdeve))**
+
 A clean-room Rust rewrite of the classic router-config-backup password
 viewer idea, written for education and for recovering credentials from
 **your own** router's configuration backup file.
@@ -74,7 +78,7 @@ tests/
       psitree, TR-181, Huawei XML, FRITZ!Box export, ZIP and
       base64-wrapped configs (containers unwrapped automatically;
       `routerpassview profiles` lists them, `info` shows the match)
-- [x] Desktop GUI (egui) with table view, search, copy, CSV/JSON export
+- [x] Desktop GUI (egui): category filters (Wi-Fi / Admin / PPPoE / VoIP), search, hide/copy/copy-all, CSV/JSON export, About dialog, app icon
 - [ ] `Router File Information` view: algorithm / offset / compression
 
 ## Legal / ethical note
@@ -84,4 +88,7 @@ authorized to administer. This project contains no vendor decryption
 keys and does not bypass any protection: if a backup is encrypted, you
 must supply the key yourself.
 
-Copyright 2026 Muhammad Hamza Mushtaq (mhmdeve). Apache-2.0.
+## License
+
+Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE).
+Copyright 2026 Muhammad Hamza Mushtaq (mhmdeve).
