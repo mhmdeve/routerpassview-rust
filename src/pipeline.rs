@@ -100,6 +100,18 @@ pub fn process(data: &[u8], opts: &Options) -> Result<Processed, String> {
         data.to_vec()
     };
 
+    // Unwrap known containers (base64, ZIP, OpenWrt tar.gz, MikroTik
+    // .backup), possibly nested, before/after decompression.
+    for _ in 0..3 {
+        match crate::profiles::unwrap_container(&cur) {
+            Some((unwrapped, desc)) => {
+                steps.push(desc);
+                cur = unwrapped;
+            }
+            None => break,
+        }
+    }
+
     if opts.algo.is_none() {
         cur = try_decompress(&cur, &mut steps);
     }
@@ -116,6 +128,10 @@ pub fn process(data: &[u8], opts: &Options) -> Result<Processed, String> {
         ));
         cur = plain;
         cur = try_decompress(&cur, &mut steps);
+        if let Some((unwrapped, desc)) = crate::profiles::unwrap_container(&cur) {
+            steps.push(desc);
+            cur = unwrapped;
+        }
     }
 
     Ok(Processed {

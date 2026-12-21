@@ -7,7 +7,10 @@
 //!                                 [--offset N]
 //!   routerpassview raw <file> [decrypt options]   (print decrypted text)
 
-use routerpassview::{bytes_to_text, detect, extract_entries, hex_decode, process, Algo, Options};
+use routerpassview::{
+    bytes_to_text, detect, detect_profile, extract_entries, hex_decode, process, Algo, Options,
+    PROFILES,
+};
 use std::process::ExitCode;
 
 fn usage() -> &'static str {
@@ -15,6 +18,7 @@ fn usage() -> &'static str {
      \n\
      USAGE:\n\
      \x20 routerpassview info <file>\n\
+     \x20 routerpassview profiles\n\
      \x20 routerpassview extract <file> [options]\n\
      \x20 routerpassview raw <file> [options]\n\
      \n\
@@ -44,7 +48,7 @@ fn parse_args() -> Result<Args, String> {
         return Err(usage().to_string());
     }
     let cmd = argv[0].clone();
-    if !matches!(cmd.as_str(), "info" | "extract" | "raw") {
+    if !matches!(cmd.as_str(), "info" | "extract" | "raw" | "profiles") {
         return Err(format!("unknown command: {}\n\n{}", cmd, usage()));
     }
     let mut file = String::new();
@@ -82,7 +86,7 @@ fn parse_args() -> Result<Args, String> {
         }
         i += 1;
     }
-    if file.is_empty() {
+    if file.is_empty() && cmd != "profiles" {
         return Err(format!("no file given\n\n{}", usage()));
     }
     Ok(Args {
@@ -120,6 +124,16 @@ fn csv_escape(s: &str) -> String {
 
 fn run() -> Result<(), String> {
     let args = parse_args()?;
+    if args.cmd == "profiles" {
+        for p in PROFILES {
+            println!("{} [{}] {}", p.id, p.vendor, p.name);
+            println!("    {}", p.notes);
+            if let Some(a) = p.suggested_algo {
+                println!("    suggested --algo {}", a);
+            }
+        }
+        return Ok(());
+    }
     let data =
         std::fs::read(&args.file).map_err(|e| format!("cannot read {}: {}", args.file, e))?;
 
@@ -130,6 +144,13 @@ fn run() -> Result<(), String> {
         println!("Format:            {}", info.format);
         println!("Entropy:           {:.2} bits/byte", info.entropy);
         println!("Printable ratio:   {:.1}%", info.printable_ratio * 100.0);
+        if let Some(p) = detect_profile(&data) {
+            println!("Profile:           {} ({})", p.name, p.vendor);
+            println!("Profile notes:     {}", p.notes);
+            if let Some(a) = p.suggested_algo {
+                println!("Suggested algo:    {}", a);
+            }
+        }
         if let Some(off) = info.compressed_offset {
             println!("Gzip stream at:    offset {}", off);
         }

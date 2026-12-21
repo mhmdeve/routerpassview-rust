@@ -193,6 +193,8 @@ pub fn extract_entries(data: &[u8], interesting_only: bool) -> Vec<Entry> {
     for line in text.lines() {
         extract_kv_line(line, &mut out);
     }
+    extract_uci(&text, &mut out);
+    extract_rsc(&text, &mut out);
     extract_xml(&text, &mut out);
     extract_jsonish(&text, &mut out);
     if out.is_empty() {
@@ -202,4 +204,42 @@ pub fn extract_entries(data: &[u8], interesting_only: bool) -> Vec<Entry> {
         out.retain(|e| is_interesting(&e.key));
     }
     out
+}
+
+/// OpenWrt UCI: `config wifi-iface 'x'` sections with `option key 'value'`.
+fn extract_uci(text: &str, out: &mut Vec<Entry>) {
+    let mut section = String::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix("config ") {
+            section = rest.split_whitespace().next().unwrap_or("").to_string();
+        } else if let Some(rest) = line.strip_prefix("option ") {
+            let mut parts = rest.splitn(2, char::is_whitespace);
+            if let (Some(key), Some(value)) = (parts.next(), parts.next()) {
+                let full = if section.is_empty() {
+                    key.to_string()
+                } else {
+                    format!("{}.{}", section, key)
+                };
+                push(out, &full, value);
+            }
+        }
+    }
+}
+
+/// MikroTik .rsc: `key=value` tokens inside command lines.
+fn extract_rsc(text: &str, out: &mut Vec<Entry>) {
+    for line in text.lines() {
+        if !line.contains('=') {
+            continue;
+        }
+        for token in line.split_whitespace() {
+            if let Some(eq) = token.find('=') {
+                let (k, v) = token.split_at(eq);
+                if is_interesting(k) {
+                    push(out, k, &v[1..]);
+                }
+            }
+        }
+    }
 }

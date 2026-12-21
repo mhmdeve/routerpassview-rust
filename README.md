@@ -69,9 +69,11 @@ tests/
 
 ## Roadmap
 
-- [ ] Vendor format profiles (header layouts, offsets) for common
-      router families, documented from public format descriptions
-- [ ] Base64-wrapped config support
+- [x] Vendor format profiles: ZTE config.bin, MikroTik .backup/.rsc,
+      OpenWrt sysupgrade tar.gz (UCI), ASUS HDR1, DD-WRT, Broadcom
+      psitree, TR-181, Huawei XML, FRITZ!Box export, ZIP and
+      base64-wrapped configs (containers unwrapped automatically;
+      `routerpassview profiles` lists them, `info` shows the match)
 - [x] Desktop GUI (egui) with table view, search, copy, CSV/JSON export
 - [ ] `Router File Information` view: algorithm / offset / compression
 

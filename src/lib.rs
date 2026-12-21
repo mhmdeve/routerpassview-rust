@@ -12,11 +12,13 @@ pub mod crypto;
 pub mod detect;
 pub mod extract;
 pub mod pipeline;
+pub mod profiles;
 
 pub use crypto::{decrypt, Algo};
 pub use detect::{detect, FileInfo, Format};
 pub use extract::{extract_entries, Entry};
 pub use pipeline::{process, Options, Processed};
+pub use profiles::{detect_profile, ProfileMatch, PROFILES};
 
 /// Decode bytes to text: UTF-8 (lossy), UTF-16LE/BE when a BOM or a
 /// strong NUL pattern is present, otherwise Latin-1 so no byte is lost.

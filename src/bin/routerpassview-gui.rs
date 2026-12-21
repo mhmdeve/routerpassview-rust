@@ -77,6 +77,9 @@ impl App {
         match std::fs::read(&path) {
             Ok(bytes) => {
                 let info = routerpassview::detect(&bytes);
+                let profile_line = routerpassview::detect_profile(&bytes)
+                    .map(|p| format!("\nProfile: {} ({})", p.name, p.vendor))
+                    .unwrap_or_default();
                 self.info_text = format!(
                     "Size: {} bytes\nFormat: {}\nEntropy: {:.2} bits/byte\nPrintable: {:.1}%{}",
                     info.size,
@@ -86,7 +89,7 @@ impl App {
                     info.compressed_offset
                         .map(|o| format!("\nGzip stream at offset {}", o))
                         .unwrap_or_default()
-                );
+                ) + &profile_line;
                 self.file_bytes = bytes;
                 self.file_path = Some(path);
                 self.error = None;
