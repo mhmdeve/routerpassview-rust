@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mhmdeve.github.io/routerpassview-rust/sitemap.xml
