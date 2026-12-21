@@ -1,7 +1,7 @@
 # Changelog
 
 ## v1.0.0 (first release)
-- Professional app icon (assets/icon-512.png) and window icon.
+- App icon (assets/icon-512.png) and window icon.
 - GUI UX: category filters (Wi-Fi, Admin/Accounts, Internet/PPPoE,
   VoIP/SIP, Other), visible/total field count, Copy all, nicer empty
   state, file name in header, About dialog.
