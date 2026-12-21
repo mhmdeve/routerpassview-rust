@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RouterPassView — recover passwords from your router backup</title>
+<meta name="description" content="Open-source Rust GUI + CLI that extracts usernames, passwords, SSIDs and keys from your own router's configuration backup. Fully offline.">
+<link rel="icon" href="icon-256.png">
+<style>
+:root{--bg:#0a1626;--card:#10233c;--line:#1d3a5f;--text:#e8f1fb;--muted:#9db8d2;--accent:#2dd4bf;--accent2:#38bdf8}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,#0a1626,#0d2a4d 55%,#0a1626);color:var(--text);line-height:1.6}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:64px 20px 40px}
+header img{width:132px;height:132px;border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+h1{font-size:2.6rem;margin:20px 0 6px;letter-spacing:-.5px}
+.tag{color:var(--muted);font-size:1.15rem;max-width:640px;margin:0 auto}
+.btns{margin:30px 0 8px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:13px 24px;border-radius:12px;text-decoration:none;font-weight:600}
+.btn.primary{background:var(--accent);color:#04211c}
+.btn.ghost{border:1px solid var(--line);color:var(--text);background:rgba(255,255,255,.04)}
+.btn:hover{filter:brightness(1.1)}
+.small{color:var(--muted);font-size:.92rem}
+section{padding:34px 0}
+h2{font-size:1.5rem;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.card h3{margin:0 0 8px;font-size:1.05rem;color:var(--accent2)}
+.card p{margin:0;color:var(--muted)}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace}
+pre{background:#071120;border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;color:#bfe3ff}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+td,th{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--accent2)}tr:last-child td{border-bottom:none}
+a{color:var(--accent)}
+footer{text-align:center;padding:44px 20px 56px;color:var(--muted);border-top:1px solid var(--line);margin-top:30px}
+.note{background:rgba(45,212,191,.08);border:1px solid rgba(45,212,191,.35);border-radius:12px;padding:14px 18px;color:#c9f5ee}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-256.png" alt="RouterPassView icon">
+  <h1>RouterPassView</h1>
+  <p class="tag">Recover usernames, passwords, SSIDs and keys from your own router's configuration backup. GUI + CLI, written in Rust, fully offline.</p>
+  <div class="btns">
+    <a class="btn primary" href="https://github.com/mhmdeve/routerpassview-rust/releases/download/v1.0.0/routerpassview_1.0.0_amd64.deb">Download .deb (v1.0.0)</a>
+    <a class="btn ghost" href="https://github.com/mhmdeve/routerpassview-rust/releases/download/v1.0.0/routerpassview-1.0.0-linux-x86_64.tar.gz">Linux tar.gz</a>
+    <a class="btn ghost" href="https://github.com/mhmdeve/routerpassview-rust">GitHub</a>
+  </div>
+  <p class="small">Debian/Ubuntu: <code>sudo apt install ./routerpassview_1.0.0_amd64.deb</code></p>
+</header>
+
+<div class="wrap">
+<section>
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card"><h3>Open a backup, see the fields</h3><p>Drag a config backup into the window. Usernames, passwords, SSIDs and keys appear in a searchable table, grouped by Wi-Fi, Admin, Internet/PPPoE and VoIP.</p></div>
+    <div class="card"><h3>Vendor formats built in</h3><p>ZTE config.bin, MikroTik .backup/.rsc, OpenWrt sysupgrade, ASUS HDR1, DD-WRT, Broadcom psitree, TR-181, Huawei, FRITZ!Box, ZIP and base64 containers are detected and unwrapped automatically.</p></div>
+    <div class="card"><h3>Verified on real hardware</h3><p>ZTE support was tested against a real GM220-S backup: chunked-zlib DM XML, 175 credential fields extracted, no key needed.</p></div>
+    <div class="card"><h3>Your key, your device</h3><p>Encrypted backups decrypt with a key you supply (AES/DES, CBC/ECB). No embedded vendor keys, no network access, keys are never saved.</p></div>
+    <div class="card"><h3>Copy and export</h3><p>Copy a single value or everything visible, hide values on screen, export to CSV or JSON, or inspect the raw payload.</p></div>
+    <div class="card"><h3>CLI included</h3><p><code>routerpassview info|extract|raw|profiles</code> for scripting, with table, JSON and CSV output.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Supported formats</h2>
+  <table>
+    <tr><th>Vendor / format</th><th>Handling</th></tr>
+    <tr><td>ZTE config.bin (ZXHN, GM220-S, F-series)</td><td>Signature detection, chunked-zlib decompression, DM field extraction</td></tr>
+    <tr><td>MikroTik RouterOS</td><td>.backup entries and .rsc exports</td></tr>
+    <tr><td>OpenWrt</td><td>sysupgrade tar.gz, UCI config parsing</td></tr>
+    <tr><td>ASUS / DD-WRT / Broadcom</td><td>HDR1, nvrambak, psitree XML</td></tr>
+    <tr><td>TR-181 / Huawei / FRITZ!Box</td><td>XML and text export parsing</td></tr>
+    <tr><td>Generic</td><td>gzip, zlib, ZIP, base64, key=value, JSON</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Build from source</h2>
+  <pre>git clone https://github.com/mhmdeve/routerpassview-rust.git
+cd routerpassview-rust
+cargo build --release
+./target/release/routerpassview-gui</pre>
+  <p class="small">macOS, Windows, ARM64 and static-musl builds are covered in <a href="https://github.com/mhmdeve/routerpassview-rust/blob/main/BUILDING.md">BUILDING.md</a>.</p>
+  <p class="note">Use this only on configuration backups of routers you own or are authorized to administer. Some backups are not encrypted at all — anyone holding the file can read the passwords in it, so keep backup files somewhere safe.</p>
+</section>
+</div>
+
+<footer>
+  Developed by <strong>Muhammad Hamza Mushtaq</strong> (<a href="https://github.com/mhmdeve">mhmdeve</a>)<br>
+  Licensed under the Apache License 2.0 · Copyright 2026 Muhammad Hamza Mushtaq
+</footer>
+</body>
+</html>
