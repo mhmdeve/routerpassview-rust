@@ -103,6 +103,10 @@ fn extract_xml(text: &str, out: &mut Vec<Entry>) {
             .next()
             .unwrap_or("")
             .trim_end_matches('/');
+        // ZTE DM style: <DM name="KeyPassphrase" val="..."/>
+        if let (Some(n), Some(v)) = (attr_value(inside, "name"), attr_value(inside, "val")) {
+            push(out, &n, &v);
+        }
         // Attributes: name="value"
         let mut rest = inside;
         while let Some(eq) = rest.find('=') {
@@ -242,4 +246,11 @@ fn extract_rsc(text: &str, out: &mut Vec<Entry>) {
             }
         }
     }
+}
+
+fn attr_value(tag_inside: &str, attr: &str) -> Option<String> {
+    let pat = format!("{}=\"", attr);
+    let start = tag_inside.find(&pat)? + pat.len();
+    let end = tag_inside[start..].find('"')? + start;
+    Some(tag_inside[start..end].to_string())
 }

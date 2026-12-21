@@ -160,3 +160,39 @@ fn profile_detection_markers() {
     assert_eq!(p.id, "zte-config-bin");
     assert_eq!(p.suggested_algo, Some("aes128-ecb"));
 }
+
+#[test]
+fn zte_config_bin_chunked_zlib_dm_xml() {
+    // Synthetic ZTE config.bin: magic + sign header + chunked zlib DM XML.
+    let xml = b"<DB>\n<Tbl name=\"WLAN\" RowCount=\"1\">\n<Row No=\"0\">\n<DM name=\"ESSID\" val=\"HomeNet\"/>\n<DM name=\"KeyPassphrase\" val=\"wifipass42\"/>\n</Row>\n</Tbl>\n</DB>\n";
+    let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    enc.write_all(xml).unwrap();
+    let chunk = enc.finish().unwrap();
+
+    let mut data = vec![
+        0x99, 0x99, 0x99, 0x99, 0x44, 0x44, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0xaa, 0xaa, 0xaa,
+        0xaa,
+    ];
+    data.extend(vec![0u8; 112]); // header padding to 0x80
+    data.extend_from_slice(&[0x04, 0x03, 0x02, 0x01, 0, 0, 0, 0]);
+    data.extend_from_slice(&7u32.to_be_bytes());
+    data.extend_from_slice(b"GM220-S");
+    data.extend_from_slice(&[0x01, 0x02, 0x03, 0x04]);
+    data.extend(vec![0u8; 32]); // encryption header area
+    data.extend_from_slice(&chunk);
+
+    assert_eq!(detect_profile(&data).unwrap().id, "zte-config-bin");
+    assert_eq!(
+        routerpassview::profiles::zte_signature(&data).as_deref(),
+        Some("GM220-S")
+    );
+    let processed = process(&data, &Options::default()).unwrap();
+    assert_eq!(processed.data, xml);
+    let entries = extract_entries(&processed.data, true);
+    assert!(entries
+        .iter()
+        .any(|e| e.key == "ESSID" && e.value == "HomeNet"));
+    assert!(entries
+        .iter()
+        .any(|e| e.key == "KeyPassphrase" && e.value == "wifipass42"));
+}

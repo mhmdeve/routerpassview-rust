@@ -69,7 +69,7 @@ tests/
 
 ## Roadmap
 
-- [x] Vendor format profiles: ZTE config.bin, MikroTik .backup/.rsc,
+- [x] Vendor format profiles: ZTE config.bin (chunked-zlib DM XML, verified on a real GM220-S backup), MikroTik .backup/.rsc,
       OpenWrt sysupgrade tar.gz (UCI), ASUS HDR1, DD-WRT, Broadcom
       psitree, TR-181, Huawei XML, FRITZ!Box export, ZIP and
       base64-wrapped configs (containers unwrapped automatically;

@@ -172,9 +172,10 @@ pub fn detect_profile(data: &[u8]) -> Option<ProfileMatch> {
     if contains(head, b"DD-WRT") {
         return Some(profile("ddwrt-nvrambak"));
     }
-    // ZTE: model signature (ZXHN/ZXV10/ZTE...) in the header of a binary file.
-    if (contains(head, b"ZXHN") || contains(head, b"ZXV10") || contains(head, b"ZTE"))
-        && crate::entropy(data) > 6.5
+    // ZTE: config.bin magic, or model signature in a binary header.
+    if is_zte_config(data)
+        || ((contains(head, b"ZXHN") || contains(head, b"ZXV10") || contains(head, b"ZTE"))
+            && crate::entropy(data) > 6.5)
     {
         return Some(profile("zte-config-bin"));
     }
@@ -367,7 +368,92 @@ pub fn extract_mikrotik_backup(data: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Try to unwrap a known container. Returns (bytes, description).
+/// ZTE config.bin magic: 99 99 99 99 44 44 44 44 55 55 55 55 AA AA AA AA
+pub fn is_zte_config(data: &[u8]) -> bool {
+    data.starts_with(&[
+        0x99, 0x99, 0x99, 0x99, 0x44, 0x44, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0xaa, 0xaa, 0xaa,
+        0xaa,
+    ])
+}
+
+/// Model signature from the ZTE sign header (04 03 02 01 ... len + name),
+/// e.g. "GM220-S" or "ZXHN H298N".
+pub fn zte_signature(data: &[u8]) -> Option<String> {
+    let head = &data[..data.len().min(1024)];
+    let pos = head
+        .windows(4)
+        .position(|w| w == [0x04, 0x03, 0x02, 0x01])?;
+    // After the magic: 4 zero bytes, then a big-endian length, then name.
+    let len_off = pos + 8;
+    if len_off + 4 > head.len() {
+        return None;
+    }
+    let len = u32::from_be_bytes(head[len_off..len_off + 4].try_into().ok()?) as usize;
+    if len == 0 || len > 64 || len_off + 4 + len > head.len() {
+        return None;
+    }
+    let name = &head[len_off + 4..len_off + 4 + len];
+    if name.iter().all(|&b| (0x20..0x7f).contains(&b)) {
+        Some(String::from_utf8_lossy(name).to_string())
+    } else {
+        None
+    }
+}
+
+/// ZTE payloads are a sequence of zlib chunks (64 KiB decompressed each)
+/// separated by 12-byte chunk headers. Some models encrypt the chunks
+/// (AES); those will not contain plain zlib streams and return None.
+pub fn extract_zte_chunks(data: &[u8]) -> Option<Vec<u8>> {
+    if !is_zte_config(data) {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut search_from = 0usize;
+    let mut chunks = 0usize;
+    while search_from + 2 <= data.len() {
+        // Find next zlib header (0x78 0x01/0x5e/0x9c/0xda).
+        let rel = data[search_from..]
+            .windows(2)
+            .position(|w| w[0] == 0x78 && matches!(w[1], 0x01 | 0x5e | 0x9c | 0xda))?;
+        let start = search_from + rel;
+        if chunks > 0 && rel > 64 {
+            break; // gap too large: not a chunk sequence
+        }
+        let mut decomp = flate2::Decompress::new(true);
+        let mut buf = Vec::with_capacity(65536);
+        match decomp.decompress_vec(&data[start..], &mut buf, flate2::FlushDecompress::Finish) {
+            Ok(flate2::Status::StreamEnd) if !buf.is_empty() => {
+                let consumed = decomp.total_in() as usize;
+                out.extend_from_slice(&buf);
+                chunks += 1;
+                search_from = start + consumed;
+            }
+            _ => {
+                if chunks == 0 {
+                    // False zlib header inside header area; keep scanning.
+                    search_from = start + 2;
+                    if search_from > 4096 {
+                        return None;
+                    }
+                    continue;
+                }
+                break;
+            }
+        }
+    }
+    (chunks > 0 && !out.is_empty()).then_some(out)
+}
+
 pub fn unwrap_container(data: &[u8]) -> Option<(Vec<u8>, String)> {
+    if is_zte_config(data) {
+        let sig = zte_signature(data).unwrap_or_else(|| "unknown model".to_string());
+        return extract_zte_chunks(data).map(|b| {
+            (
+                b,
+                format!("ZTE config.bin ({}) chunked zlib decompressed", sig),
+            )
+        });
+    }
     if data.starts_with(&[0x88, 0xac, 0xa1, 0xb1]) {
         return extract_mikrotik_backup(data)
             .map(|b| (b, "MikroTik .backup entries extracted".to_string()));
